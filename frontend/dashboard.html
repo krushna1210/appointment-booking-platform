@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Appointment Booking</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f6fa;
+        }
+        .navbar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .navbar h1 { font-size: 1.5rem; }
+        .navbar button {
+            background: white;
+            color: #667eea;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 2rem;
+        }
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid #e0e0e0;
+        }
+        .tab {
+            padding: 1rem 2rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            color: #666;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+        }
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .card {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 1.5rem;
+        }
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+        .service-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+        .service-card:hover {
+            transform: translateY(-5px);
+        }
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+        .btn:hover { background: #764ba2; }
+        .appointment-item {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            margin-bottom: 1rem;
+        }
+        .status {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+        .status.pending { background: #fff3cd; color: #856404; }
+        .status.confirmed { background: #d1ecf1; color: #0c5460; }
+        .status.completed { background: #d4edda; color: #155724; }
+        .status.cancelled { background: #f8d7da; color: #721c24; }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+        .modal-content {
+            background-color: white;
+            margin: 5% auto;
+            padding: 2rem;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        .close {
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #999;
+        }
+        .close:hover { color: #333; }
+        .time-slots-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 0.5rem;
+            margin: 1rem 0;
+        }
+        .time-slot {
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        .time-slot:hover {
+            border-color: #667eea;
+            background: #f0f0ff;
+        }
+        .time-slot.selected {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+        }
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <h1>🏥 Appointment Booking Platform</h1>
+        <div>
+            <span id="username"></span>
+            <button onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <!-- Booking Modal -->
+    <div id="bookingModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Book Appointment</h2>
+                <span class="close" onclick="closeBookingModal()">&times;</span>
+            </div>
+            <div id="modalBody">
+                <div id="serviceInfo"></div>
+                <div class="form-group">
+                    <label>Select Date</label>
+                    <input type="date" id="appointmentDate" onchange="loadTimeSlots()">
+                </div>
+                <div class="form-group">
+                    <label>Available Time Slots</label>
+                    <div id="timeSlotsContainer" class="time-slots-grid"></div>
+                </div>
+                <div class="form-group">
+                    <label>Notes (Optional)</label>
+                    <textarea id="appointmentNotes" rows="3" placeholder="Any special requirements..."></textarea>
+                </div>
+                <button class="btn" onclick="confirmBooking()">Confirm Booking</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('browse')">Browse Services</button>
+            <button class="tab" onclick="showTab('appointments')">My Appointments</button>
+            <button class="tab" onclick="showTab('provider')">Become Provider</button>
+        </div>
+
+        <!-- Browse Services Tab -->
+        <div id="browse" class="tab-content active">
+            <div class="card">
+                <h2>Available Services</h2>
+                <div id="servicesList" class="services-grid"></div>
+            </div>
+        </div>
+
+        <!-- Appointments Tab -->
+        <div id="appointments" class="tab-content">
+            <div class="card">
+                <h2>My Appointments</h2>
+                <div id="appointmentsList"></div>
+            </div>
+        </div>
+
+        <!-- Provider Tab -->
+        <div id="provider" class="tab-content">
+            <div class="card">
+                <h2>Service Provider Registration</h2>
+                <p>Register as a service provider to offer your services and manage appointments.</p>
+                <p style="margin-top: 1rem; color: #666;">Contact admin for provider registration.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const userId = localStorage.getItem('userId');
+        const username = localStorage.getItem('username');
+
+        if (!token) {
+            window.location.href = '/login';
+        }
+
+        document.getElementById('username').textContent = username || 'User';
+
+        let currentService = null;
+        let selectedTimeSlot = null;
+
+        function showTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+
+            if (tabName === 'appointments') loadAppointments();
+            if (tabName === 'browse') loadServices();
+        }
+
+        async function loadServices() {
+            try {
+                const response = await fetch('/api/services', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const services = await response.json();
+                
+                const html = services.map(s => `
+                    <div class="service-card">
+                        <h3>${s.name}</h3>
+                        <p>${s.description || 'Professional service'}</p>
+                        <p><strong>Provider:</strong> ${s.providerName}</p>
+                        <p><strong>Price:</strong> $${s.price}</p>
+                        <p><strong>Duration:</strong> ${s.duration} min</p>
+                        <button class="btn" onclick='bookService(${JSON.stringify(s)})'>Book Now</button>
+                    </div>
+                `).join('');
+                
+                document.getElementById('servicesList').innerHTML = html || '<p>No services available</p>';
+            } catch (error) {
+                console.error('Error loading services:', error);
+            }
+        }
+
+        function bookService(service) {
+            currentService = service;
+            document.getElementById('serviceInfo').innerHTML = `
+                <h3>${service.name}</h3>
+                <p><strong>Provider:</strong> ${service.providerName}</p>
+                <p><strong>Price:</strong> $${service.price} | <strong>Duration:</strong> ${service.duration} min</p>
+            `;
+            
+            // Set min date to today
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('appointmentDate').min = today;
+            document.getElementById('appointmentDate').value = '';
+            document.getElementById('timeSlotsContainer').innerHTML = '<p>Please select a date first</p>';
+            document.getElementById('appointmentNotes').value = '';
+            
+            document.getElementById('bookingModal').style.display = 'block';
+        }
+
+        function closeBookingModal() {
+            document.getElementById('bookingModal').style.display = 'none';
+            currentService = null;
+            selectedTimeSlot = null;
+        }
+
+        async function loadTimeSlots() {
+            const date = document.getElementById('appointmentDate').value;
+            if (!date || !currentService) return;
+
+            document.getElementById('timeSlotsContainer').innerHTML = '<p>Loading time slots...</p>';
+
+            try {
+                const startDate = new Date(date + 'T00:00:00');
+                const endDate = new Date(date + 'T23:59:59');
+
+                console.log('Fetching slots for provider:', currentService.providerId);
+                console.log('Date range:', startDate.toISOString(), 'to', endDate.toISOString());
+
+                const url = `/api/timeslots/provider/${currentService.providerId}/available?from=${startDate.toISOString()}&to=${endDate.toISOString()}`;
+                console.log('API URL:', url);
+
+                const response = await fetch(url, { 
+                    headers: { 'Authorization': `Bearer ${token}` } 
+                });
+                
+                console.log('Response status:', response.status);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Error response:', errorText);
+                    throw new Error('Failed to load time slots: ' + response.status);
+                }
+                
+                const slots = await response.json();
+                console.log('Received slots:', slots.length, slots);
+
+                if (slots.length === 0) {
+                    document.getElementById('timeSlotsContainer').innerHTML = '<p>No available time slots for this date</p>';
+                    return;
+                }
+
+                const html = slots.map(slot => {
+                    const startTime = new Date(slot.startTime);
+                    const timeStr = startTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                    return `<div class="time-slot" onclick="selectTimeSlot(${slot.id}, '${timeStr}')">${timeStr}</div>`;
+                }).join('');
+
+                document.getElementById('timeSlotsContainer').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading time slots:', error);
+                document.getElementById('timeSlotsContainer').innerHTML = '<p>Error: ' + error.message + '</p>';
+            }
+        }
+
+        function selectTimeSlot(slotId, timeStr) {
+            selectedTimeSlot = slotId;
+            document.querySelectorAll('.time-slot').forEach(slot => slot.classList.remove('selected'));
+            event.target.classList.add('selected');
+        }
+
+        async function confirmBooking() {
+            if (!selectedTimeSlot) {
+                alert('Please select a time slot');
+                return;
+            }
+
+            const notes = document.getElementById('appointmentNotes').value;
+
+            try {
+                const response = await fetch('/api/appointments', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        customerId: parseInt(userId),
+                        serviceId: currentService.id,
+                        timeSlotId: selectedTimeSlot,
+                        notes: notes
+                    })
+                });
+
+                if (response.ok) {
+                    alert('Appointment booked successfully!');
+                    closeBookingModal();
+                    showTab('appointments');
+                } else {
+                    const error = await response.text();
+                    alert('Booking failed: ' + error);
+                }
+            } catch (error) {
+                console.error('Error booking appointment:', error);
+                alert('An error occurred while booking');
+            }
+        }
+
+        async function loadAppointments() {
+            try {
+                const response = await fetch(`/api/appointments/customer/${userId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const appointments = await response.json();
+                
+                const html = appointments.map(a => `
+                    <div class="appointment-item">
+                        <h3>${a.serviceName}</h3>
+                        <p><strong>Provider:</strong> ${a.providerName}</p>
+                        <p><strong>Date:</strong> ${new Date(a.appointmentTime).toLocaleString()}</p>
+                        <p><strong>Duration:</strong> ${a.duration} minutes</p>
+                        <p><strong>Price:</strong> $${a.price}</p>
+                        <span class="status ${a.status.toLowerCase()}">${a.status}</span>
+                        ${a.status === 'PENDING' || a.status === 'CONFIRMED' ? 
+                            `<button class="btn" onclick="cancelAppointment(${a.id})">Cancel</button>` : ''}
+                    </div>
+                `).join('');
+                
+                document.getElementById('appointmentsList').innerHTML = html || '<p>No appointments found</p>';
+            } catch (error) {
+                console.error('Error loading appointments:', error);
+            }
+        }
+
+        async function cancelAppointment(appointmentId) {
+            if (!confirm('Are you sure you want to cancel this appointment?')) return;
+            
+            try {
+                const response = await fetch(`/api/appointments/${appointmentId}/cancel?userId=${userId}`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (response.ok) {
+                    alert('Appointment cancelled successfully');
+                    loadAppointments();
+                } else {
+                    alert('Failed to cancel appointment');
+                }
+            } catch (error) {
+                console.error('Error cancelling appointment:', error);
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/login';
+        }
+
+        loadServices();
+    </script>
+</body>
+</html>
